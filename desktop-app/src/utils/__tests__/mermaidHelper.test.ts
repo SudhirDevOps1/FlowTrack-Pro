@@ -107,4 +107,20 @@ describe("AI Mermaid normalisation", () => {
     const svg = await renderMermaidToSvg(code);
     expect(svg).toContain("<svg");
   }, 45000);
+
+  it("strips instruction wording and picks a fitting diagram shape", () => {
+    const pipeline = buildFallbackMermaid(
+      "Create a detailed, professional Mermaid diagram for: Flowchart of the software release pipeline with build, test and deploy stages"
+    );
+    expect(pipeline.startsWith("flowchart TD")).toBe(true);
+    expect(pipeline).toContain('A["software release pipeline');
+    expect(pipeline).not.toMatch(/Create a detailed|Mermaid diagram for/i);
+    expect(pipeline).toContain('"Deploy"');
+
+    const sequence = buildFallbackMermaid("Draw a sequence diagram of the login handshake");
+    expect(sequence.startsWith("sequenceDiagram")).toBe(true);
+
+    const states = buildFallbackMermaid("State machine for a focus session lifecycle");
+    expect(states.startsWith("stateDiagram-v2")).toBe(true);
+  });
 });

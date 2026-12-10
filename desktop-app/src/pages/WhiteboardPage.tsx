@@ -24,12 +24,15 @@ export function WhiteboardPage() {
       className={`flex flex-col ${
         isFullscreen
           ? "fixed inset-0 z-50 p-0 bg-slate-950"
-          : "h-[calc(100vh-4rem)] p-3 md:p-4 space-y-2.5"
+          : "h-[calc(100dvh-var(--app-chrome,9.5rem))] p-3 md:p-4 space-y-2.5"
       } bg-slate-950 text-slate-100 overflow-hidden select-none`}
     >
       {/* ─── Compact Top Header (Hidden in Fullscreen for Pure Workspace) ─── */}
       {!isFullscreen && (
-        <Panel className="p-2.5 bg-slate-900/95 backdrop-blur border-slate-800 shadow-xl rounded-2xl shrink-0">
+        <Panel
+          className="bg-slate-900/95 backdrop-blur border-slate-800 shadow-xl rounded-2xl shrink-0"
+          bodyClassName="p-2.5"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex items-center gap-2.5">
               <button

@@ -130,6 +130,14 @@ export class StickyNoteBox extends fabric.Textbox {
     }
   }
 
+  /** The card has to be padded on every side, so its real bounds are the text
+   *  box grown by `padding` — otherwise the first line sits on the border. */
+  override _getNonTransformedDimensions(): fabric.Point {
+    const dim = super._getNonTransformedDimensions();
+    const pad = (this.padding || 0) * 2;
+    return new fabric.Point(dim.x + pad, dim.y + pad);
+  }
+
   override _renderBackground(ctx: CanvasRenderingContext2D) {
     if (!this.backgroundColor) return;
     const dim = this._getNonTransformedDimensions();
@@ -1124,7 +1132,7 @@ export function FabricWhiteboard({
   const jsonFileRef = useRef<HTMLInputElement | null>(null);
 
   /* --- Reactive state (drives UI + panels) ----------------------------- */
-  const [tool, setTool] = useState<Tool>("pen");
+  const [tool, setTool] = useState<Tool>("select");
   const [locked, setLocked] = useState(false);
   const [themeId, setThemeId] = useState(THEMES[0].id);
   const [showGrid, setShowGrid] = useState(true);
@@ -1597,8 +1605,20 @@ export function FabricWhiteboard({
         targetY += 32;
       }
 
+      // Never spawn a note underneath the floating toolbar or off the left
+      // edge: clamp into the visible world area, below the toolbar overlay.
+      const vpt = c.viewportTransform || [1, 0, 0, 1, 0, 0];
+      const z = vpt[0] || 1;
+      const minX = -vpt[4] / z + 24 / z;
+      const minY = -vpt[5] / z + (barH + 24) / z;
+      if (targetX < minX) targetX = minX;
+      if (targetY < minY) targetY = minY;
+
       const n = new StickyNoteBox(textContent, {
         left: targetX, top: targetY, width: 240,
+        // Explicit top-left origin: the drop point is a card corner, not its
+        // centre, otherwise the top half of a note lands under the toolbar.
+        originX: "left", originY: "top",
         fontFamily: font, fontSize: 18, lineHeight: 1.35,
         fill: curPalette.text,
         backgroundColor: curPalette.bg,
@@ -2810,6 +2830,52 @@ export function FabricWhiteboard({
     });
   };
 
+  /** Scales a rendered card/diagram down until it fits the part of the board
+   *  that is not hidden behind the floating toolbar or slide controls, then
+   *  centres it there. Keeps inserted content fully visible at any zoom. */
+  const fitAndCenterOnBoard = (
+    c: fabric.Canvas,
+    img: fabric.FabricImage,
+    mode: "fit" | "card" = "fit"
+  ) => {
+    const vpt = c.viewportTransform || [1, 0, 0, 1, 0, 0];
+    const z = vpt[0] || 1;
+    const cssW = c.getWidth();
+    const cssH = c.getHeight();
+
+    // Work in world coordinates derived from the live viewport transform so the
+    // result is correct at any zoom / pan (getVpCenter alone ignores the
+    // toolbar overlay that eats the top of the visible board).
+    const worldLeft = -vpt[4] / z;
+    const worldTop = -vpt[5] / z;
+    const worldW = cssW / z;
+    const worldH = cssH / z;
+    const safeTop = worldTop + (barH + 16) / z;
+    const safeH = worldH - (barH + 16 + 96) / z;
+
+    if (mode === "card") {
+      // Study cards carry real text: never shrink them into an unreadable
+      // sliver. Keep natural size (only clamp genuinely oversized widths) and
+      // let the card run past the fold so the first lines stay legible.
+      const maxW = worldW * 0.9;
+      if (img.getScaledWidth() > maxW) img.scaleToWidth(maxW);
+    } else {
+      const maxW = (cssW - 80) / z;
+      const maxH = safeH;
+      if (img.getScaledWidth() > maxW) img.scaleToWidth(maxW);
+      if (img.getScaledHeight() > maxH) img.scaleToHeight(maxH);
+    }
+
+    img.set({
+      originX: "left",
+      originY: "top",
+      left: worldLeft + (worldW - img.getScaledWidth()) / 2,
+      top: mode === "card"
+        ? safeTop
+        : safeTop + Math.max(0, (safeH - img.getScaledHeight()) / 2),
+    });
+  };
+
   const insertMermaidDiagram = async () => {
     const c = fcRef.current;
     if (!c) return;
@@ -2844,11 +2910,9 @@ export function FabricWhiteboard({
 
       const maxW = c.getWidth() * 0.7;
       if ((img.width ?? width ?? 0) > maxW) img.scaleToWidth(maxW);
-      const cp = c.getVpCenter();
-      img.set({
-        left: cp.x - img.getScaledWidth() / 2,
-        top: cp.y - img.getScaledHeight() / 2,
-      });
+      // A tall diagram must still fit vertically, otherwise it lands half under
+      // the toolbar / slide controls on insertion.
+      fitAndCenterOnBoard(c, img);
       (img as any).customData = { type: "mermaid", code: mermaidCode };
       c.add(img);
       c.setActiveObject(img);
@@ -2958,11 +3022,8 @@ export function FabricWhiteboard({
 
       const maxW = c.getWidth() * 0.55;
       if ((img.width ?? 0) > maxW) img.scaleToWidth(maxW);
-      const cp = c.getVpCenter();
-      img.set({
-        left: cp.x - img.getScaledWidth() / 2,
-        top: cp.y - img.getScaledHeight() / 2,
-      });
+      // Keep the study card readable: natural size, anchored under the toolbar.
+      fitAndCenterOnBoard(c, img, "card");
       (img as any).customData = { type: "markdown", title: markdownTitle, content: markdownContent, accent: markdownAccent };
       c.add(img);
       c.setActiveObject(img);
@@ -4373,7 +4434,7 @@ export function FabricWhiteboard({
         {/* ============================================ Templates gallery (Miro-style) */}
         {templatesOpen && (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-md"
+            className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-md"
             onClick={() => setTemplatesOpen(false)}
           >
             <div
@@ -4433,7 +4494,7 @@ export function FabricWhiteboard({
         {/* ============================================ Mermaid Diagram Studio Modal */}
         {mermaidModalOpen && (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-md"
+            className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-md"
             onClick={() => setMermaidModalOpen(false)}
           >
             <div
@@ -4622,7 +4683,7 @@ export function FabricWhiteboard({
         {/* ============================================ Markdown Study Card Modal */}
         {markdownModalOpen && (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-md"
+            className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-md"
             onClick={() => setMarkdownModalOpen(false)}
           >
             <div

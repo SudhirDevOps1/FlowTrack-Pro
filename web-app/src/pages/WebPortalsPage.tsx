@@ -959,7 +959,7 @@ export function WebPortalsPage() {
   };
 
   return (
-    <div className={isFullscreen ? "fixed inset-0 z-50 bg-slate-950 flex flex-col" : "flex flex-col h-[calc(100vh-140px)] w-full"}>
+    <div className={isFullscreen ? "fixed inset-0 z-50 bg-slate-950 flex flex-col" : "flex flex-col h-[calc(100dvh-var(--app-chrome,9.5rem))] w-full"}>
       
       {/* ── TOP CONTROL BAR: Chrome/Arc Browser Strip ── */}
       <div className="flex flex-col bg-slate-900/95 border border-white/10 rounded-2xl shadow-xl backdrop-blur-xl shrink-0 overflow-hidden mb-3">

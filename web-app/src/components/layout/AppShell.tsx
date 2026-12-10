@@ -29,7 +29,7 @@ import {
   CalendarClock,
   PenTool
 } from "lucide-react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
 
 const links = [
   // 1. Core Daily Study
@@ -85,6 +85,35 @@ export function AppShell() {
   const isElectron = typeof window !== "undefined" && Boolean((window as any).electron?.isElectron);
   const [isMaximized, setIsMaximized] = useState(false);
 
+  const shellRef = useRef<HTMLDivElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
+
+  /* Publish the real height of the app chrome (brand header + navigation +
+     shell padding) as `--app-chrome`. Full-height workspaces such as the
+     whiteboard, mind map and notes board size themselves with
+     `calc(100dvh - var(--app-chrome))`, so the canvas always ends exactly at
+     the window edge instead of running one header-height past it. */
+  useLayoutEffect(() => {
+    const measure = () => {
+      const shell = shellRef.current;
+      const main = mainRef.current;
+      if (!shell || !main) return;
+      const mainTop = main.getBoundingClientRect().top + window.scrollY;
+      const bottomPad = parseFloat(getComputedStyle(shell).paddingBottom) || 0;
+      const chrome = Math.max(96, Math.round(mainTop + bottomPad));
+      document.documentElement.style.setProperty("--app-chrome", `${chrome}px`);
+    };
+
+    measure();
+    window.addEventListener("resize", measure);
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    if (ro && shellRef.current) ro.observe(shellRef.current);
+    return () => {
+      window.removeEventListener("resize", measure);
+      ro?.disconnect();
+    };
+  }, [isCompactHeader]);
+
   useEffect(() => {
     if (isElectron) {
       (window as any).electron?.ipcRenderer?.invoke("is-window-maximized")
@@ -111,7 +140,7 @@ export function AppShell() {
   };
 
   return (
-    <div className={`grid-bg min-h-screen ${isCompactHeader ? "px-3 py-2 md:px-5 md:py-3" : "px-4 py-4 md:px-8 md:py-6"}`}>
+    <div ref={shellRef} className={`grid-bg min-h-screen ${isCompactHeader ? "px-3 py-2 md:px-5 md:py-3" : "px-4 py-4 md:px-8 md:py-6"}`}>
       <motion.header
         initial={{ opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
@@ -202,7 +231,7 @@ export function AppShell() {
         </div>
 
         {/* Navigation Bar */}
-        <nav className="f7-segmented overflow-x-auto p-1.5 max-w-full flex items-center scrollbar-thin scrollbar-thumb-slate-800 scrollbar-track-transparent gap-1 rounded-2xl bg-slate-950/80 border border-white/10 backdrop-blur-xl shadow-xl">
+        <nav className="f7-segmented flex flex-wrap p-1.5 max-w-full items-center gap-0.5 rounded-2xl bg-slate-950/80 border border-white/10 backdrop-blur-xl shadow-xl">
           {links.map((link, idx) => {
             const LinkIcon = link.Icon;
             const prevLink = idx > 0 ? links[idx - 1] : null;
@@ -217,7 +246,7 @@ export function AppShell() {
                   to={link.to}
                   className={({ isActive }) =>
                     cn(
-                      "f7-segmented-btn flex shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-1.5 text-xs font-semibold rounded-xl transition-all select-none cursor-pointer",
+                      "f7-segmented-btn flex shrink-0 items-center gap-1 whitespace-nowrap px-2 py-1 text-[11px] font-semibold rounded-xl transition-all select-none cursor-pointer",
                       isActive
                         ? "active bg-gradient-to-r from-cyan-500/20 via-indigo-500/20 to-cyan-500/10 text-cyan-200 border border-cyan-400/50 shadow-sm shadow-cyan-500/20 font-bold"
                         : "text-slate-400 hover:text-slate-200 hover:bg-white/5 border border-transparent"
@@ -233,7 +262,7 @@ export function AppShell() {
         </nav>
       </motion.header>
 
-      <main className="mx-auto w-full max-w-7xl">
+      <main ref={mainRef} className="mx-auto w-full max-w-7xl">
         <Outlet />
       </main>
     </div>

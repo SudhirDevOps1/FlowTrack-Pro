@@ -329,6 +329,7 @@ export function MindMapPage() {
   const containerRef = useRef<HTMLDivElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const fittedDeckRef = useRef<number>(-1);
   const { showToast } = useToast();
 
   // Bounding box for infinite canvas navigation and Mini-Map
@@ -339,7 +340,7 @@ export function MindMapPage() {
       if (n.x < minX) minX = n.x;
       if (n.x + 200 > maxX) maxX = n.x + 200;
       if (n.y < minY) minY = n.y;
-      if (n.y + 60 > maxY) maxY = n.y + 60;
+      if (n.y + 52 > maxY) maxY = n.y + 52;
     }
     const pad = 120;
     minX -= pad; maxX += pad; minY -= pad; maxY += pad;
@@ -1005,6 +1006,36 @@ export function MindMapPage() {
         return;
       }
 
+      /* Presentation mode owns the keyboard: arrows / space / page keys walk the
+         deck, Escape leaves. Node-editing shortcuts must stay disabled so a
+         stray Tab or Delete cannot mutate the map while presenting. */
+      if (isPresentMode) {
+        const nextKeys = ["ArrowRight", "ArrowDown", "PageDown", " ", "Spacebar"];
+        const prevKeys = ["ArrowLeft", "ArrowUp", "PageUp"];
+        if (nextKeys.includes(e.key) || prevKeys.includes(e.key)) {
+          e.preventDefault();
+          const delta = nextKeys.includes(e.key) ? 1 : -1;
+          const next = Math.max(0, Math.min(nodes.length - 1, presentIndex + delta));
+          setPresentIndex(next);
+          const target = nodes[next];
+          if (target) setSelectedNodeId(target.id);
+          return;
+        }
+        if (e.key === "Escape") {
+          e.preventDefault();
+          setIsPresentMode(false);
+          return;
+        }
+        if (e.key === "Home" || e.key === "End") {
+          e.preventDefault();
+          const next = e.key === "Home" ? 0 : nodes.length - 1;
+          setPresentIndex(next);
+          const target = nodes[next];
+          if (target) setSelectedNodeId(target.id);
+          return;
+        }
+      }
+
       if (e.key === "Tab") {
         e.preventDefault();
         addSubtopic();
@@ -1044,7 +1075,7 @@ export function MindMapPage() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [selectedNode, editingNodeId, layoutMode, isPresentMode, connectingSourceId]);
+  }, [selectedNode, editingNodeId, layoutMode, isPresentMode, connectingSourceId, presentIndex, nodes]);
 
   // Center View
   const centerView = useCallback(() => {
@@ -1054,12 +1085,43 @@ export function MindMapPage() {
       const rect = containerRef.current.getBoundingClientRect();
       if (rect.width > 0 && rect.height > 0) {
         setPan({
-          x: rect.width / 2 - (root.x + 90) * zoom,
-          y: rect.height / 2 - (root.y + 24) * zoom,
+          x: rect.width / 2 - (root.x + 100) * zoom,
+          y: rect.height / 2 - (root.y + 26) * zoom,
         });
       }
     }
   }, [nodes, zoom]);
+
+  /** Frames every node inside the viewport — used on first load, after a deck
+   *  switch and from the Fit button, so maps never open half off-screen. */
+  const fitToView = useCallback(() => {
+    if (nodes.length === 0 || !containerRef.current) return;
+    const rect = containerRef.current.getBoundingClientRect();
+    if (rect.width < 40 || rect.height < 40) return;
+
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const n of nodes) {
+      const w = n.parentId === null ? 224 : 200;
+      if (n.x < minX) minX = n.x;
+      if (n.y < minY) minY = n.y;
+      if (n.x + w > maxX) maxX = n.x + w;
+      if (n.y + 52 > maxY) maxY = n.y + 52;
+    }
+
+    const pad = 64;
+    const w = Math.max(1, maxX - minX);
+    const h = Math.max(1, maxY - minY);
+    const nextZoom = Math.max(
+      0.25,
+      Math.min(1.15, Math.min((rect.width - pad) / w, (rect.height - pad) / h))
+    );
+
+    setZoom(nextZoom);
+    setPan({
+      x: rect.width / 2 - (minX + w / 2) * nextZoom,
+      y: rect.height / 2 - (minY + h / 2) * nextZoom,
+    });
+  }, [nodes]);
 
   // Auto-center on fullscreen toggle
   useEffect(() => {
@@ -1073,9 +1135,21 @@ export function MindMapPage() {
   useEffect(() => {
     if (isPresentMode && nodes[presentIndex]) {
       const target = nodes[presentIndex];
-      panTo(target.x + 90, target.y + 24);
+      panTo(target.x + 100, target.y + 26);
     }
   }, [presentIndex, isPresentMode, nodes, panTo]);
+
+  /* Frame the current map the first time a deck is shown (and again whenever the
+     user switches deck) so long labels and outer branches are never cut off. */
+  useEffect(() => {
+    if (!isLoaded) return;
+    if (fittedDeckRef.current === activeDeckIndex) return;
+    const timer = setTimeout(() => {
+      fitToView();
+      fittedDeckRef.current = activeDeckIndex;
+    }, 80);
+    return () => clearTimeout(timer);
+  }, [isLoaded, activeDeckIndex, fitToView]);
 
   // Import Markdown Outline
   const importMarkdownOutline = () => {
@@ -1157,10 +1231,12 @@ export function MindMapPage() {
       return;
     }
 
+    const ROOT_W = 224, NODE_W = 200, NODE_H = 52;
+
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     nodes.forEach((n) => {
-      const w = n.parentId === null ? 220 : 180;
-      const h = 48;
+      const w = n.parentId === null ? ROOT_W : NODE_W;
+      const h = NODE_H;
       minX = Math.min(minX, n.x);
       minY = Math.min(minY, n.y);
       maxX = Math.max(maxX, n.x + w);
@@ -1192,13 +1268,13 @@ export function MindMapPage() {
       const parent = nodes.find((n) => n.id === node.parentId);
       if (!parent) return;
 
-      const pW = parent.parentId === null ? 220 : 180;
+      const pW = parent.parentId === null ? ROOT_W : NODE_W;
       const isVertical = layoutMode === "tree";
       const isLeft = node.x < parent.x;
       const startX = isVertical ? parent.x + pW / 2 : (isLeft ? parent.x : parent.x + pW);
-      const startY = isVertical ? parent.y + 48 : (parent.y + 24);
-      const endX = isVertical ? node.x + 90 : (isLeft ? node.x + 180 : node.x);
-      const endY = isVertical ? node.y : (node.y + 24);
+      const startY = isVertical ? parent.y + NODE_H : (parent.y + NODE_H / 2);
+      const endX = isVertical ? node.x + NODE_W / 2 : (isLeft ? node.x + NODE_W : node.x);
+      const endY = isVertical ? node.y : (node.y + NODE_H / 2);
 
       const { pathD } = calculateEdgePath(startX, startY, endX, endY, isLeft, curveStyle, isVertical);
       try {
@@ -1228,8 +1304,8 @@ export function MindMapPage() {
       ctx.strokeStyle = rel.color || "#06b6d4";
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(fromNode.x + 90, fromNode.y + 24);
-      ctx.lineTo(toNode.x + 90, toNode.y + 24);
+      ctx.moveTo(fromNode.x + NODE_W / 2, fromNode.y + NODE_H / 2);
+      ctx.lineTo(toNode.x + NODE_W / 2, toNode.y + NODE_H / 2);
       ctx.stroke();
       ctx.restore();
     });
@@ -1237,8 +1313,8 @@ export function MindMapPage() {
     // Draw Nodes
     nodes.forEach((node) => {
       const isRoot = node.parentId === null;
-      const w = isRoot ? 220 : 180;
-      const h = 48;
+      const w = isRoot ? ROOT_W : NODE_W;
+      const h = NODE_H;
       const r = 16;
 
       ctx.save();
@@ -1250,12 +1326,29 @@ export function MindMapPage() {
       ctx.lineWidth = 2;
       ctx.stroke();
 
-      // Text
+      // Text — wrap onto two centred lines so exported labels are never cut.
       ctx.fillStyle = "#f8fafc";
       ctx.font = `bold 12px system-ui, sans-serif`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(node.text.slice(0, 24), node.x + w / 2, node.y + h / 2);
+      const maxChars = Math.floor((w - 24) / 6.6);
+      const words = String(node.text || "").split(/\s+/);
+      const line1parts: string[] = [];
+      let li = 0;
+      while (li < words.length && (line1parts.join(" ") + " " + words[li]).trim().length <= maxChars) {
+        line1parts.push(words[li]);
+        li += 1;
+      }
+      if (line1parts.length === 0 && words.length) line1parts.push(words[0]);
+      const line1 = line1parts.join(" ");
+      let line2 = words.slice(li).join(" ");
+      if (line2.length > maxChars) line2 = line2.slice(0, Math.max(0, maxChars - 1)) + "…";
+      if (line2) {
+        ctx.fillText(line1, node.x + w / 2, node.y + h / 2 - 8);
+        ctx.fillText(line2, node.x + w / 2, node.y + h / 2 + 8);
+      } else {
+        ctx.fillText(line1, node.x + w / 2, node.y + h / 2);
+      }
       ctx.restore();
     });
 
@@ -1318,7 +1411,7 @@ Provide 8 to 14 insightful subtopics categorized cleanly with 'side': 'left' or 
     <div className={`relative flex flex-col ${
       isFullscreen
         ? "fixed inset-0 z-[9999] w-screen h-screen p-3 bg-slate-950"
-        : "h-[calc(100vh-4rem)] p-3 md:p-4 space-y-2.5"
+        : "h-[calc(100dvh-var(--app-chrome,9.5rem))] p-3 md:p-4 space-y-2.5"
     } bg-slate-950 text-slate-100 overflow-hidden select-none`}>
       {/* ─── Floating Exit Pill in Fullscreen Mode ─── */}
       {isFullscreen && (
@@ -1336,8 +1429,11 @@ Provide 8 to 14 insightful subtopics categorized cleanly with 'side': 'left' or 
       )}
 
       {/* ─── Sleek Single-Row Header Toolbar ─── */}
-      <Panel className={`p-2 bg-slate-900/95 backdrop-blur border-slate-800 shadow-xl rounded-2xl shrink-0 ${isFullscreen ? "mb-2 border-purple-500/30" : ""}`}>
-          <div className="flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
+      <Panel
+        className={`bg-slate-900/95 backdrop-blur border-slate-800 shadow-xl rounded-2xl shrink-0 ${isFullscreen ? "mb-2 border-purple-500/30" : ""}`}
+        bodyClassName="p-2"
+      >
+          <div className="flex flex-wrap items-center justify-between gap-2">
             {/* 1. Left: Slide Deck Navigation & Map Title */}
             <div className="flex items-center gap-1.5 shrink-0">
               {/* Deck Pagination Pill */}
@@ -1833,10 +1929,10 @@ Provide 8 to 14 insightful subtopics categorized cleanly with 'side': 'left' or 
                 const parent = nodes.find((n) => n.id === node.parentId);
                 if (!parent || parent.collapsed) return null;
 
-                const pW = parent.parentId === null ? 220 : 180;
-                const pH = 48;
-                const nW = 180;
-                const nH = 48;
+                const pW = parent.parentId === null ? 224 : 200;
+                const pH = 52;
+                const nW = 200;
+                const nH = 52;
 
                 const isVertical = layoutMode === "tree";
                 const isLeft = node.x < parent.x;
@@ -1875,10 +1971,10 @@ Provide 8 to 14 insightful subtopics categorized cleanly with 'side': 'left' or 
                 const toNode = nodes.find((n) => n.id === rel.to);
                 if (!fromNode || !toNode) return null;
 
-                const startX = fromNode.x + 90;
-                const startY = fromNode.y + 24;
-                const endX = toNode.x + 90;
-                const endY = toNode.y + 24;
+                const startX = fromNode.x + 100;
+                const startY = fromNode.y + 26;
+                const endX = toNode.x + 100;
+                const endY = toNode.y + 26;
 
                 const midX = (startX + endX) / 2;
                 const midY = (startY + endY) / 2 - 30;
@@ -1920,10 +2016,10 @@ Provide 8 to 14 insightful subtopics categorized cleanly with 'side': 'left' or 
                   if (!dragged || !target) return null;
                   return (
                     <line
-                      x1={dragged.x + 90}
-                      y1={dragged.y + 24}
-                      x2={target.x + 90}
-                      y2={target.y + 24}
+                      x1={dragged.x + 100}
+                      y1={dragged.y + 26}
+                      x2={target.x + 100}
+                      y2={target.y + 26}
                       stroke="#10b981"
                       strokeWidth={3}
                       strokeDasharray="6,4"
@@ -1964,8 +2060,8 @@ Provide 8 to 14 insightful subtopics categorized cleanly with 'side': 'left' or 
                   style={{
                     left: `${node.x}px`,
                     top: `${node.y}px`,
-                    width: isRoot ? "220px" : "180px",
-                    minHeight: "48px",
+                    width: isRoot ? "224px" : "200px",
+                    height: "52px",
                     opacity: isDimmed ? 0.15 : 1,
                     background: isRoot
                       ? "linear-gradient(135deg, rgba(168,85,247,0.4) 0%, rgba(30,41,59,0.95) 100%)"
@@ -2023,8 +2119,14 @@ Provide 8 to 14 insightful subtopics categorized cleanly with 'side': 'left' or 
                       />
                     ) : (
                       <span
-                        className="w-full text-center font-bold text-xs tracking-wide truncate text-white"
-                        style={{ color: colorObj.text }}
+                        className="w-full text-center font-bold text-[11px] leading-[1.25] tracking-wide break-words text-white"
+                        style={{
+                          color: colorObj.text,
+                          display: "-webkit-box",
+                          WebkitLineClamp: 2,
+                          WebkitBoxOrient: "vertical",
+                          overflow: "hidden",
+                        }}
                       >
                         {node.text}
                       </span>
@@ -2102,6 +2204,13 @@ Provide 8 to 14 insightful subtopics categorized cleanly with 'side': 'left' or 
               title="Center View"
             >
               <Compass className="w-4 h-4" />
+            </button>
+            <button
+              onClick={fitToView}
+              className="p-1.5 hover:bg-slate-800 rounded-xl text-slate-300 hover:text-white transition"
+              title="Fit Map to View"
+            >
+              <Maximize2 className="w-4 h-4" />
             </button>
           </div>
 
@@ -2390,7 +2499,7 @@ Provide 8 to 14 insightful subtopics categorized cleanly with 'side': 'left' or 
 
       {/* ─── Presentation Mode Overlay ─── */}
       {isPresentMode && nodes.length > 0 && (
-        <div className="fixed inset-0 z-50 flex flex-col bg-slate-950/98 backdrop-blur-xl p-8 text-white animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-[70] flex flex-col bg-slate-950/98 backdrop-blur-xl p-8 text-white animate-in fade-in duration-200">
           <div className="flex items-center justify-between pb-4 border-b border-slate-800">
             <div className="flex items-center gap-2">
               <Play className="w-5 h-5 text-emerald-400" />
@@ -2472,7 +2581,7 @@ Provide 8 to 14 insightful subtopics categorized cleanly with 'side': 'left' or 
 
       {/* ─── AI Generation Modal ─── */}
       {showAiModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
           <div className="w-full max-w-xl bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between pb-3 border-b border-slate-800">
               <div className="flex items-center gap-2.5">
@@ -2516,7 +2625,7 @@ Provide 8 to 14 insightful subtopics categorized cleanly with 'side': 'left' or 
 
       {/* ─── Markdown Outline Import Modal ─── */}
       {showImportModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
           <div className="w-full max-w-lg bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-800">
               <div className="flex items-center gap-2">
@@ -2564,7 +2673,7 @@ Provide 8 to 14 insightful subtopics categorized cleanly with 'side': 'left' or 
 
       {/* ─── Keyboard Shortcuts Modal ─── */}
       {showShortcutsModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
           <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-800">
               <div className="flex items-center gap-2">
@@ -2623,7 +2732,7 @@ Provide 8 to 14 insightful subtopics categorized cleanly with 'side': 'left' or 
 
       {/* ─── Branch Auto-Color Theming Modal ─── */}
       {showThemeModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
           <div className="w-full max-w-sm rounded-3xl border border-slate-800 bg-slate-900 p-5 shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between pb-3 border-b border-slate-800">
               <h3 className="font-bold text-sm text-white flex items-center gap-2">

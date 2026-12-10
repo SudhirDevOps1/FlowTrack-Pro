@@ -853,7 +853,7 @@ ${studyContext.recentActivity}`;
   };
 
   return (
-    <div className="flex h-[calc(100vh-4rem)] overflow-hidden p-2.5 md:p-3 bg-slate-950 text-slate-100 select-none gap-2.5">
+    <div className="flex h-[calc(100dvh-var(--app-chrome,9.5rem))] overflow-hidden p-2.5 md:p-3 bg-slate-950 text-slate-100 select-none gap-2.5">
       {/* ─── LEFT: Collapsible Chat History Sidebar (ChatGPT Style) ─── */}
       <AnimatePresence>
         {isSidebarOpen && (
@@ -1162,7 +1162,7 @@ ${studyContext.recentActivity}`;
               {/* Drawer Scrollable Body */}
               <div className="flex-1 overflow-y-auto p-5 space-y-4">
                 {/* Token Tracker Card */}
-                <Panel className="p-3 bg-slate-950 border-slate-800 space-y-2 rounded-xl">
+                <Panel className="bg-slate-950 border-slate-800 rounded-xl" bodyClassName="p-3 space-y-2">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-1.5">
                       <Zap className="w-4 h-4 text-amber-400" />

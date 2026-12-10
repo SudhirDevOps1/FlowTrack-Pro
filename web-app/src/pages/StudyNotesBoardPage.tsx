@@ -900,10 +900,10 @@ export function StudyNotesBoardPage() {
   }, [notepadDocs, docSearch]);
 
   return (
-    <div className={`flex flex-col ${isFullscreen ? "fixed inset-0 z-50 p-2 md:p-3 bg-slate-950" : "h-[calc(100vh-4rem)] p-3 md:p-4 space-y-2.5"} bg-slate-950 text-slate-100 overflow-hidden select-none`}>
+    <div className={`flex flex-col ${isFullscreen ? "fixed inset-0 z-50 p-2 md:p-3 bg-slate-950" : "h-[calc(100dvh-var(--app-chrome,9.5rem))] p-3 md:p-4 space-y-2.5"} bg-slate-950 text-slate-100 overflow-hidden select-none`}>
       {/* ─── Top Header & Dual Mode Tabs (Hidden in Fullscreen for Maximum Workspace) ─────────────────────────────────── */}
       {!isFullscreen && (
-        <Panel className="bg-slate-900/90 border-slate-800 backdrop-blur-md p-2.5 rounded-2xl shrink-0">
+        <Panel className="bg-slate-900/90 border-slate-800 backdrop-blur-md rounded-2xl shrink-0" bodyClassName="p-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex items-center space-x-2.5">
               <div className="p-1.5 rounded-xl bg-purple-500/10 border border-purple-500/20 text-purple-400">
@@ -1630,7 +1630,7 @@ export function StudyNotesBoardPage() {
         /* ─── TAB 2: REAL NOTEPAD MULTIPLE DOCS ────────────────────────────── */
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 flex-1 min-h-0 overflow-hidden">
           {/* Docs Sidebar */}
-          <Panel className="lg:col-span-1 bg-slate-900/90 border-slate-800 p-3.5 flex flex-col justify-between space-y-3">
+          <Panel className="lg:col-span-1 bg-slate-900/90 border-slate-800 flex flex-col justify-between" bodyClassName="p-3.5 space-y-3">
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
@@ -1689,7 +1689,7 @@ export function StudyNotesBoardPage() {
           </Panel>
 
           {/* Doc Editor & Markdown Preview */}
-          <Panel className="lg:col-span-3 bg-slate-900/90 border-slate-800 p-4 flex flex-col space-y-3">
+          <Panel className="lg:col-span-3 bg-slate-900/90 border-slate-800 flex flex-col" bodyClassName="p-4 space-y-3">
             {activeDoc && (
               <>
                 <div className="flex items-center justify-between pb-3 border-b border-slate-800">

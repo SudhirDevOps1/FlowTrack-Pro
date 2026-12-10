@@ -183,15 +183,75 @@ export function sanitizeMermaidLabels(code: string): string {
  * answers with Markdown prose instead of a diagram).
  */
 export function buildFallbackMermaid(topic: string): string {
-  const clean =
-    (topic || "Study Topic")
+  /** Drop instruction wording so the root node reads like a title, not a prompt. */
+  const cleanTopic = (() => {
+    let t = (topic || "")
+      .replace(/```[\s\S]*?```/g, " ")
       .replace(/["\n\r\t]/g, " ")
       .replace(/\s+/g, " ")
-      .trim()
-      .slice(0, 56) || "Study Topic";
+      .trim();
+
+    // "Create a detailed, professional Mermaid diagram for: <topic>"
+    for (let pass = 0; pass < 3; pass += 1) {
+      const before = t;
+      t = t
+        .replace(
+          /^(?:please\s+)?(?:can you\s+)?(?:create|generate|draw|make|build|produce|design|show|write|give me)\b[^:.]{0,80}?(?::\s*|\b(?:for|of|about|on)\b\s*:?\s*)/i,
+          ""
+        )
+        .replace(/^(?:a|an|the)\s+/i, "")
+        .replace(/^(?:of|for|about|on)\s+/i, "")
+        .replace(/^(?:detailed|professional|clear|simple|clean|mermaid|flowchart|diagram|chart|graph|visual|that shows|showing)\b[\s,:]*/i, "")
+        .replace(/^(?:a|an|the)\s+/i, "")
+        .trim();
+      if (t === before) break;
+    }
+
+    // Keep only the subject: drop trailing "with ..." / "including ..." clauses.
+    t = t.replace(/\s+(?:with|including|using|that|which)\s[\s\S]*$/i, "").trim();
+
+    return t.replace(/\s+/g, " ").slice(0, 56) || "Study Topic";
+  })();
+
+  const label = (s: string) => s.replace(/"/g, "'").slice(0, 42);
+
+  // Sequential systems read far better as a chain than as a mind map.
+  if (/\b(pipeline|ci\/?cd|build|release|deploy(?:ment)?|workflow|process)\b/i.test(cleanTopic)) {
+    return `flowchart TD
+    A["${label(cleanTopic)}"] --> B["Plan & Scope"]
+    B --> C["Build"]
+    C --> D["Test & Validate"]
+    D --> E["Package"]
+    E --> F["Deploy"]
+    F --> G["Monitor & Improve"]`;
+  }
+
+  if (/\b(sequence|handshake|interaction|request\/response)\b/i.test(cleanTopic)) {
+    return `sequenceDiagram
+    participant U as User
+    participant C as Client
+    participant S as Service
+    participant D as Database
+    U->>C: Request
+    C->>S: API call
+    S->>D: Query
+    D-->>S: Result
+    S-->>C: Response
+    C-->>U: Rendered view`;
+  }
+
+  if (/\b(state|lifecycle|status|state machine)\b/i.test(cleanTopic)) {
+    return `stateDiagram-v2
+    [*] --> Idle
+    Idle --> Active: start
+    Active --> Paused: pause
+    Paused --> Active: resume
+    Active --> Done: finish
+    Done --> [*]`;
+  }
 
   return `flowchart TD
-    T["${clean}"] --> A["Definition & Scope"]
+    T["${label(cleanTopic)}"] --> A["Definition & Scope"]
     T --> B["Key Components"]
     T --> C["Process / Flow"]
     B --> D["Examples"]

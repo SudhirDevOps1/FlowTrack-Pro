@@ -349,6 +349,51 @@ function getLocalRuleFallback(prompt: string, prefixNotice?: string, intent: AII
 2. **Non-Linear Structures**: Binary Trees, BST, Heaps/Priority Queues, Hash Tables.
 3. **Advanced Graph Algorithms**: BFS, DFS, Dijkstra's Shortest Path, Topological Sort, Disjoint Set Union (DSU).
 4. **Dynamic Programming**: Memoization (Top-down) vs Tabulation (Bottom-up), 0/1 Knapsack, LCS, LIS.`;
+  } else if (intent === "markdown") {
+    // A study card is a layout, so the offline engine returns a real Markdown
+    // scaffold for the requested topic instead of pretending to know facts.
+    const topic = prompt
+      .replace(/^produce structured revision study notes on:\s*/i, "")
+      .replace(/^[-–—:\s]+/, "")
+      .replace(/["'`]/g, "")
+      .trim()
+      .slice(0, 80) || "Revision Topic";
+    answer = `# ${topic}
+
+> **Offline study-card scaffold** — add your own facts, or connect an AI provider in Settings for generated content.
+
+## 1. Core Concept
+- **Definition**: one sentence that states what ${topic} is.
+- **Why it matters**: the problem it solves and where it appears in practice.
+- **Prerequisites**: the two or three ideas to revise first.
+
+## 2. Key Mechanisms
+1. Break ${topic} into its 3–5 moving parts.
+2. For each part, note the input, the transformation, and the output.
+3. Write one worked example end to end.
+
+## 3. Comparison Table
+
+| Aspect | Option A | Option B |
+| --- | --- | --- |
+| Cost | low / high | low / high |
+| Speed | O(?) | O(?) |
+| Best for | scenario | scenario |
+
+## 4. Code / Formula
+\`\`\`text
+// Pseudocode or formula for the central idea of ${topic}
+\`\`\`
+
+## 5. Active Recall Checklist
+- [ ] State the definition from memory
+- [ ] Reproduce the diagram without notes
+- [ ] Explain the trade-offs out loud
+- [ ] Solve one practice problem
+
+## 6. Common Mistakes
+- Mixing up the edge cases.
+- Memorising the steps without understanding the "why".`;
   } else {
     answer = `### 📖 Academic Concept Summary:
 Here is a structured breakdown for **"${prompt.slice(0, 50)}..."**:
