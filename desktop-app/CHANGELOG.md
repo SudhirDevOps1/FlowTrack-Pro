@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.7.0](https://github.com/SudhirDevOps1/FlowTrack-Pro/compare/v0.6.0...v0.7.0) (2026-12-10)
+
+
+### ✨ Features & Enhancements
+
+* **ui:** enhance mindmap, whiteboard, mermaid helper, and ai client ([eaefae4](https://github.com/SudhirDevOps1/FlowTrack-Pro/commit/eaefae4c517076eee5b9a85a5c1ea4fc6fd9278e))
+
+
+### 👷 CI/CD & DevOps
+
+* synchronize github/codeql-action to 4.39.3 and modernize tsconfig path mapping ([a91ca22](https://github.com/SudhirDevOps1/FlowTrack-Pro/commit/a91ca22729b03b980283ceba26c7a5fea2bcada4))
+
 ## [0.6.0](https://github.com/SudhirDevOps1/FlowTrack-Pro/compare/v0.5.0...v0.6.0) (2026-11-05)
 
 

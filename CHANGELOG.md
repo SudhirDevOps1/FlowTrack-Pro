@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.7.0](https://github.com/SudhirDevOps1/FlowTrack-Pro/compare/v0.6.0...v0.7.0) (2026-12-10)
+
+
+### ✨ Features & Enhancements
+
+* **ui:** enhance mindmap, whiteboard, mermaid helper, and ai client ([eaefae4](https://github.com/SudhirDevOps1/FlowTrack-Pro/commit/eaefae4c517076eee5b9a85a5c1ea4fc6fd9278e))
+
+
+### 👷 CI/CD & DevOps
+
+* **dependabot:** enforce atomic CodeQL grouping and block major breaking action bumps ([3846f32](https://github.com/SudhirDevOps1/FlowTrack-Pro/commit/3846f32c11dde3c1f1ab5c5f8ca72ff7a8675992))
+* **deps:** bump github/codeql-action/init and analyze to 4.39.5 ([cd9db25](https://github.com/SudhirDevOps1/FlowTrack-Pro/commit/cd9db25e9543f7bd3b29f38406896ecf25304b2e))
+* **deps:** bump github/codeql-action/init and analyze to 4.39.5 ([26be821](https://github.com/SudhirDevOps1/FlowTrack-Pro/commit/26be821ecd8614279e0110340cf52d860a9f3a1f))
+* synchronize github/codeql-action to 4.39.3 and modernize tsconfig path mapping ([a91ca22](https://github.com/SudhirDevOps1/FlowTrack-Pro/commit/a91ca22729b03b980283ceba26c7a5fea2bcada4))
+
 ## [0.6.0](https://github.com/SudhirDevOps1/FlowTrack-Pro/compare/v0.5.0...v0.6.0) (2026-11-05)
 
 
