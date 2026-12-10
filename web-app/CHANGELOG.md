@@ -24,6 +24,13 @@ All notable changes, version updates, feature additions, architectural improveme
 
 ---
 
+## [0.7.0](https://github.com/SudhirDevOps1/FlowTrack-Pro/compare/v0.6.0...v0.7.0) (2026-12-10)
+
+
+### ✨ Features & Enhancements
+
+* **ui:** enhance mindmap, whiteboard, mermaid helper, and ai client ([eaefae4](https://github.com/SudhirDevOps1/FlowTrack-Pro/commit/eaefae4c517076eee5b9a85a5c1ea4fc6fd9278e))
+
 ## [0.6.0](https://github.com/SudhirDevOps1/FlowTrack-Pro/compare/v0.5.0...v0.6.0) (2026-11-05)
 
 
